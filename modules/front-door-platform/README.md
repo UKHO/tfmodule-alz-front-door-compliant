@@ -9,7 +9,7 @@ This module manages:
 - ✅ Front Door Profile
 - ✅ Base WAF Policy with managed rules
 - ✅ Shared endpoints
-- ✅ Security policies
+- ✅ Security policies (profile-level WAF covering every domain on the profile)
 - ✅ Platform-level configuration
 
 ## What Teams CANNOT Change
@@ -70,6 +70,42 @@ terraform apply
 - ⚠️ Changing WAF mode (coordinate with teams)
 - ⚠️ Renaming endpoints (breaks team references)
 
+## Profile-level WAF coverage
+
+The shared WAF policy is attached to the **whole Front Door profile** by a single profile-level security policy (`<front_door_name>-waf-profile-policy`, `isProfileLevel = true`). It covers every domain on the profile: the shared endpoints' `*.azurefd.net` domains **and** custom domains that delivery teams add later through `front-door-delivery` in their own Terraform state. Delivery teams don't need to do anything for their domains to be inspected.
+
+`azurerm_cdn_frontdoor_security_policy` can't express profile scope, so the policy is created with `azapi_resource` (`Microsoft.Cdn/profiles/securityPolicies@2026-07-01`). Its ID is exposed as the `waf_security_policy_id` output.
+
+> **Precedence caveat:** Azure evaluates route-level, then domain-level, then profile-level security policies. A domain- or route-level policy attached by someone else **overrides** this baseline for that domain. Consumers must not grant `Microsoft.Cdn/profiles/securityPolicies/write` to delivery teams.
+
+The endpoint-scoped security policies (`<endpoint name>-security-policy`) are still created in this release. They reference the same WAF policy, so inspection is unchanged while both exist, and they will be removed in a follow-up release.
+
+## Provider requirements
+
+This module requires the `Azure/azapi` provider (`>= 2.14.0, < 3.0.0`) alongside `azurerm`. Consumers should declare it and configure it in the root module:
+
+```hcl
+terraform {
+  required_providers {
+    azurerm = { source = "hashicorp/azurerm" }
+    azapi   = { source = "Azure/azapi", version = ">= 2.14.0, < 3.0.0" }
+  }
+}
+
+provider "azapi" {}
+```
+
+azapi uses the same authentication as azurerm (`ARM_CLIENT_ID`/`ARM_CLIENT_SECRET`/`ARM_TENANT_ID`/`ARM_SUBSCRIPTION_ID`, OIDC via `ARM_USE_OIDC`, or Azure CLI via `ARM_USE_CLI`). No new credentials are required.
+
+## Upgrade notes
+
+### Profile-level WAF security policy (PBI #325707, release 1)
+
+- **Adds** one resource: `azapi_resource.waf_profile_security_policy`. Expect `1 to add, 0 to destroy` for this module.
+- **Destroys nothing.** Endpoint-scoped security policies are unchanged.
+- **Consumer action:** add the `azapi` provider (see [Provider requirements](#provider-requirements)). Plan tests that mock providers need `mock_provider "azapi" {}`.
+- Apply this release in **every** environment before adopting the follow-up release that removes the endpoint-scoped policies. Skipping it would destroy those policies while the profile-level policy is still being created, leaving a WAF coverage gap.
+
 ## Support
 
 For questions contact: platform-team@company.com
@@ -81,12 +117,14 @@ For questions contact: platform-team@company.com
 | Name | Version |
 |------|---------|
 | <a name="requirement_terraform"></a> [terraform](#requirement\_terraform) | >= 1.0 |
+| <a name="requirement_azapi"></a> [azapi](#requirement\_azapi) | >= 2.14.0, < 3.0.0 |
 | <a name="requirement_azurerm"></a> [azurerm](#requirement\_azurerm) | >= 3.0 |
 
 ## Providers
 
 | Name | Version |
 |------|---------|
+| <a name="provider_azapi"></a> [azapi](#provider\_azapi) | 2.14.0 |
 | <a name="provider_azurerm"></a> [azurerm](#provider\_azurerm) | 4.72.0 |
 
 ## Modules
@@ -97,6 +135,7 @@ No modules.
 
 | Name | Type |
 |------|------|
+| [azapi_resource.waf_profile_security_policy](https://registry.terraform.io/providers/Azure/azapi/latest/docs/resources/resource) | resource |
 | [azurerm_cdn_frontdoor_endpoint.this](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/cdn_frontdoor_endpoint) | resource |
 | [azurerm_cdn_frontdoor_firewall_policy.this](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/cdn_frontdoor_firewall_policy) | resource |
 | [azurerm_cdn_frontdoor_profile.this](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/cdn_frontdoor_profile) | resource |
@@ -137,4 +176,5 @@ No modules.
 | <a name="output_secret_ids"></a> [secret\_ids](#output\_secret\_ids) | A map of Front Door secret IDs keyed by the secrets map key. Pass these to the delivery module's custom\_domains[*].tls.cdn\_frontdoor\_secret\_id when using CustomerCertificate TLS. |
 | <a name="output_sku_name"></a> [sku\_name](#output\_sku\_name) | The SKU name of the Front Door profile. |
 | <a name="output_waf_policy_id"></a> [waf\_policy\_id](#output\_waf\_policy\_id) | The ID of the WAF policy. |
+| <a name="output_waf_security_policy_id"></a> [waf\_security\_policy\_id](#output\_waf\_security\_policy\_id) | The ID of the profile-level WAF security policy that applies the shared WAF policy to every domain on the profile. |
 <!-- END_TF_DOCS -->

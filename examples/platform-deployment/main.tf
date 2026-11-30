@@ -5,6 +5,10 @@ terraform {
       source  = "hashicorp/azurerm"
       version = ">= 3.0"
     }
+    azapi = {
+      source  = "Azure/azapi"
+      version = ">= 2.14.0, < 3.0.0"
+    }
   }
 }
 
@@ -16,6 +20,9 @@ provider "azurerm" {
   }
   # Using Azure CLI authentication (already logged in with 'az login')
 }
+
+# Required by front-door-platform for the profile-level WAF security policy.
+provider "azapi" {}
 
 resource "azurerm_resource_group" "platform" {
   name     = "rg-platform-networking"

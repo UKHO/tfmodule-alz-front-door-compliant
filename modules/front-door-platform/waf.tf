@@ -89,3 +89,24 @@ resource "azurerm_cdn_frontdoor_security_policy" "this" {
     }
   }
 }
+
+# Profile-level WAF security policy: covers every domain on the profile, including custom
+# domains added later by front-door-delivery in other Terraform states. azurerm cannot
+# express profile scope (isProfileLevel), so this uses the ARM API directly via azapi.
+resource "azapi_resource" "waf_profile_security_policy" {
+  type      = "Microsoft.Cdn/profiles/securityPolicies@2026-07-01"
+  name      = "${var.front_door_name}-waf-profile-policy"
+  parent_id = azurerm_cdn_frontdoor_profile.this.id
+
+  body = {
+    properties = {
+      parameters = {
+        type           = "WebApplicationFirewall"
+        isProfileLevel = true
+        wafPolicy = {
+          id = azurerm_cdn_frontdoor_firewall_policy.this.id
+        }
+      }
+    }
+  }
+}

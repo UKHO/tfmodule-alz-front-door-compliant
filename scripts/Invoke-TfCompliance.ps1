@@ -7,7 +7,9 @@
     Terraform plan JSON using the module's compliance fixture, then runs
     terraform-compliance against each policy suite in that module.
     All suites across both modules run regardless of individual failures to surface
-    all issues at once. Cleans up plan files on exit.
+    all issues at once. A negative self-test then confirms the front-door-platform
+    profile_level_waf suite fails against a plan without a profile-level WAF security
+    policy. Cleans up plan files on exit.
 .PARAMETER SubscriptionId
     Azure subscription ID to use for plan generation. Required.
 .PARAMETER RepoRoot
@@ -37,7 +39,7 @@ $RepoRoot = Resolve-Path $RepoRoot
 $Modules = @(
     @{
         Name   = "front-door-platform"
-        Suites = @("sku_enforcement", "enforce_guardrails_network", "tagging_requirements")
+        Suites = @("sku_enforcement", "enforce_guardrails_network", "tagging_requirements", "profile_level_waf")
     },
     @{
         Name   = "front-door-delivery"
@@ -89,6 +91,14 @@ foreach ($module in $Modules) {
     $allPlanBinaries  += Join-Path $FixtureDir "tfplan"
     $allPlanJsonPaths += Join-Path $FixtureDir $PlanFile
 }
+
+# Negative self-test artefacts (front-door-platform profile_level_waf suite)
+$NegativeFixtureDir  = Join-Path $RepoRoot "modules" "front-door-platform" "compliance" "fixture"
+$NegativePlanBinary  = Join-Path $NegativeFixtureDir "tfplan-negative"
+$NegativePlanJson    = Join-Path $NegativeFixtureDir "tfplan-negative.json"
+$allPlanBinaries    += $NegativePlanBinary
+$allPlanJsonPaths   += $NegativePlanJson
+$platformPlanned     = $false
 
 try {
     foreach ($module in $Modules) {
@@ -152,6 +162,10 @@ try {
 
         Write-Host "    Plan JSON generated: $PlanJsonPath" -ForegroundColor Gray
 
+        if ($module.Name -eq "front-door-platform") {
+            $platformPlanned = $true
+        }
+
         # Step 4: Run each compliance suite
         foreach ($suite in $module.Suites) {
             $suiteDir = Join-Path $ComplianceDir $suite
@@ -175,6 +189,46 @@ try {
                 Write-Host "  PASS: $suite" -ForegroundColor Green
             }
         }
+    }
+
+    # Negative self-test (PBI #325707 AC 3): the profile_level_waf suite must FAIL against a
+    # platform plan that contains no profile-level security policy. Targeting only the WAF
+    # firewall policy yields such a plan without needing a second fixture.
+    $NegativeSuite = "front-door-platform/profile_level_waf (negative self-test)"
+    if ($platformPlanned) {
+        Write-Host ""
+        Write-Host "==> Negative self-test: profile_level_waf must fail without a profile-level policy" -ForegroundColor Cyan
+
+        $PlatformVarFile = Resolve-Path (Join-Path $RepoRoot "modules" "front-door-platform" "compliance" "compliance.tfvars")
+        terraform -chdir="$NegativeFixtureDir" plan `
+            -var-file="$PlatformVarFile" `
+            -var "subscription_id=$SubscriptionId" `
+            -target="module.platform.azurerm_cdn_frontdoor_firewall_policy.this" `
+            -input=false `
+            -out="$NegativePlanBinary"
+
+        if ($LASTEXITCODE -ne 0) {
+            Write-Host "  FAIL: negative plan generation failed" -ForegroundColor Red
+            $failedSuites += $NegativeSuite
+        }
+        else {
+            terraform -chdir="$NegativeFixtureDir" show -json "$NegativePlanBinary" | Out-File -FilePath $NegativePlanJson -Encoding utf8
+
+            & $TerraformComplianceBin -p $NegativePlanJson -f (Join-Path $RepoRoot "modules" "front-door-platform" "compliance" "profile_level_waf")
+
+            if ($LASTEXITCODE -eq 0) {
+                Write-Host "  FAIL: profile_level_waf passed against a plan with no profile-level policy" -ForegroundColor Red
+                $failedSuites += $NegativeSuite
+            }
+            else {
+                Write-Host "  PASS: profile_level_waf failed as expected" -ForegroundColor Green
+                $passedSuites += $NegativeSuite
+            }
+        }
+    }
+    else {
+        Write-Host "  [SKIP] Negative self-test: front-door-platform plan was not generated" -ForegroundColor Yellow
+        $failedSuites += $NegativeSuite
     }
 
     # Summary
