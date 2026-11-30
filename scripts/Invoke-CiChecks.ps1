@@ -8,6 +8,7 @@
       2. TFLint
       3. terraform validate
       4. terraform-docs check
+      5. plan tests (terraform test, mock providers)
 
     Exits non-zero if any check fails. Use -ContinueOnError to run all checks even if
     earlier ones fail (useful to see all issues at once).
@@ -92,6 +93,10 @@ Invoke-Check "terraform validate" {
 
 Invoke-Check "terraform-docs" {
     & "$ScriptsDir/Invoke-TfDocs.ps1" -ModulesDir $ModulesDir
+}
+
+Invoke-Check "plan tests" {
+    & "$ScriptsDir/Invoke-PlanTests.ps1" -ModulesDir $ModulesDir
 }
 
 # ─── Final result ─────────────────────────────────────────────────────────────

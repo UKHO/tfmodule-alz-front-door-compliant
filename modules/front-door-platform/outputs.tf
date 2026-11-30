@@ -18,6 +18,11 @@ output "waf_policy_id" {
   value       = azurerm_cdn_frontdoor_firewall_policy.this.id
 }
 
+output "waf_security_policy_id" {
+  description = "The ID of the profile-level WAF security policy that applies the shared WAF policy to every domain on the profile."
+  value       = azapi_resource.waf_profile_security_policy.id
+}
+
 output "endpoint_ids" {
   description = "A map of endpoint IDs."
   value       = { for k, v in azurerm_cdn_frontdoor_endpoint.this : k => v.id }

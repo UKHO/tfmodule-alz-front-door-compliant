@@ -82,6 +82,9 @@ stages:
             displayName: "terraform-docs check"
             continueOnError: "true"
 
+          - pwsh: scripts/Invoke-PlanTests.ps1 -ModulesDir modules/
+            displayName: "Plan tests (terraform test)"
+
       # ── Snyk IaC scan: front-door-platform ──
 
       - job: SnykScanPlatform
