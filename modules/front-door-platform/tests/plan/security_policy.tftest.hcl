@@ -73,10 +73,11 @@ run "profile_level_policy_attaches_shared_waf_to_profile" {
     error_message = "Profile-level security policy must reference the shared WAF policy."
   }
 
-  # Release 1 keeps the endpoint-scoped policies so there is no coverage gap during rollout.
+  # Upgrading from endpoint-scoped policies deletes them in the same apply; Azure rejects a
+  # second attachment of the WAF policy until that delete completes, so the create must retry.
   assert {
-    condition     = length(azurerm_cdn_frontdoor_security_policy.this) == length(var.shared_endpoints)
-    error_message = "Endpoint-scoped security policies must remain (one per shared endpoint) until the follow-up release."
+    condition     = contains(azapi_resource.waf_profile_security_policy.retry.error_message_regex, "already attached to AFDX profile")
+    error_message = "Profile-level security policy must retry while the previous WAF attachment is being removed."
   }
 }
 
@@ -100,11 +101,6 @@ run "single_profile_level_policy_with_multiple_endpoints" {
     condition     = azapi_resource.waf_profile_security_policy.body.properties.parameters.isProfileLevel == true
     error_message = "Exactly one profile-level security policy must be planned regardless of endpoint count."
   }
-
-  assert {
-    condition     = length(azurerm_cdn_frontdoor_security_policy.this) == 2
-    error_message = "Expected one endpoint-scoped security policy per shared endpoint."
-  }
 }
 
 run "profile_level_policy_created_with_no_endpoints" {
@@ -117,10 +113,5 @@ run "profile_level_policy_created_with_no_endpoints" {
   assert {
     condition     = azapi_resource.waf_profile_security_policy.body.properties.parameters.isProfileLevel == true
     error_message = "Profile-level security policy must be created even when there are no shared endpoints."
-  }
-
-  assert {
-    condition     = length(azurerm_cdn_frontdoor_security_policy.this) == 0
-    error_message = "No endpoint-scoped security policies expected when there are no shared endpoints."
   }
 }
