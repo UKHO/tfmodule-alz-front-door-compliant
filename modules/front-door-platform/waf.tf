@@ -70,26 +70,6 @@ resource "azurerm_cdn_frontdoor_firewall_policy" "this" {
   tags = var.tags
 }
 
-resource "azurerm_cdn_frontdoor_security_policy" "this" {
-  for_each = var.shared_endpoints
-
-  name                     = "${each.value.name}-security-policy"
-  cdn_frontdoor_profile_id = azurerm_cdn_frontdoor_profile.this.id
-
-  security_policies {
-    firewall {
-      cdn_frontdoor_firewall_policy_id = azurerm_cdn_frontdoor_firewall_policy.this.id
-
-      association {
-        domain {
-          cdn_frontdoor_domain_id = azurerm_cdn_frontdoor_endpoint.this[each.key].id
-        }
-        patterns_to_match = ["/*"]
-      }
-    }
-  }
-}
-
 # Profile-level WAF security policy: covers every domain on the profile, including custom
 # domains added later by front-door-delivery in other Terraform states. azurerm cannot
 # express profile scope (isProfileLevel), so this uses the ARM API directly via azapi.
@@ -108,5 +88,18 @@ resource "azapi_resource" "waf_profile_security_policy" {
         }
       }
     }
+  }
+
+  # A WAF policy can only be attached to a profile once. When upgrading from the
+  # endpoint-scoped security policies, Terraform deletes those in parallel with this
+  # create, so retry until the old attachment has gone.
+  retry = {
+    error_message_regex  = ["already attached to AFDX profile"]
+    interval_seconds     = 15
+    max_interval_seconds = 60
+  }
+
+  timeouts {
+    create = "30m"
   }
 }

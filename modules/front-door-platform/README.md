@@ -78,7 +78,7 @@ The shared WAF policy is attached to the **whole Front Door profile** by a singl
 
 > **Precedence caveat:** Azure evaluates route-level, then domain-level, then profile-level security policies. A domain- or route-level policy attached by someone else **overrides** this baseline for that domain. Consumers must not grant `Microsoft.Cdn/profiles/securityPolicies/write` to delivery teams.
 
-The endpoint-scoped security policies (`<endpoint name>-security-policy`) are still created in this release. They reference the same WAF policy, so inspection is unchanged while both exist, and they will be removed in a follow-up release.
+Endpoint-scoped security policies are no longer created: Azure only allows a WAF policy to be attached to a profile once, and the profile-level policy already covers the `azurefd.net` domains.
 
 ## Provider requirements
 
@@ -99,12 +99,16 @@ azapi uses the same authentication as azurerm (`ARM_CLIENT_ID`/`ARM_CLIENT_SECRE
 
 ## Upgrade notes
 
-### Profile-level WAF security policy (PBI #325707, release 1)
+### Profile-level WAF security policy replaces endpoint-scoped policies (PBI #325707, release 2)
 
-- **Adds** one resource: `azapi_resource.waf_profile_security_policy`. Expect `1 to add, 0 to destroy` for this module.
-- **Destroys nothing.** Endpoint-scoped security policies are unchanged.
+- **Replaces** the endpoint-scoped `azurerm_cdn_frontdoor_security_policy.this[*]` with the single profile-level `azapi_resource.waf_profile_security_policy`. Expect `1 to add, 0 to change, N to destroy` (N = number of shared endpoints) when upgrading from a release before v1020085.
+- **No downtime.** Front Door keeps serving traffic throughout. While the old policies are deleted and the new one is created and propagated, requests to the endpoints' `*.azurefd.net` hostnames are **not WAF-inspected** for a few minutes. Custom domains were not inspected before this release, so they don't lose anything. Apply live in a quiet period.
+- The create retries (every 15–60 s, for up to 30 minutes) on `already attached to AFDX profile` until the old attachment has gone. This message in the provider logs during the upgrade is expected.
 - **Consumer action:** add the `azapi` provider (see [Provider requirements](#provider-requirements)). Plan tests that mock providers need `mock_provider "azapi" {}`.
-- Apply this release in **every** environment before adopting the follow-up release that removes the endpoint-scoped policies. Skipping it would destroy those policies while the profile-level policy is still being created, leaving a WAF coverage gap.
+
+### v1020085 (release 1): do not use
+
+v1020085 added the profile-level policy while keeping the endpoint-scoped ones. Azure rejects that combination (`Web Application Firewall Policy is already attached to AFDX profile`), so applying it to an existing profile fails. Nothing is changed when it fails. Upgrade straight to release 2.
 
 ## Support
 
@@ -140,7 +144,6 @@ No modules.
 | [azurerm_cdn_frontdoor_firewall_policy.this](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/cdn_frontdoor_firewall_policy) | resource |
 | [azurerm_cdn_frontdoor_profile.this](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/cdn_frontdoor_profile) | resource |
 | [azurerm_cdn_frontdoor_secret.this](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/cdn_frontdoor_secret) | resource |
-| [azurerm_cdn_frontdoor_security_policy.this](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/cdn_frontdoor_security_policy) | resource |
 | [azurerm_role_assignment.frontdoor_kv_secrets_user](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/role_assignment) | resource |
 | [azurerm_key_vault.frontdoor](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/data-sources/key_vault) | data source |
 
