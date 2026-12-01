@@ -60,6 +60,16 @@ resource "azurerm_cdn_frontdoor_firewall_policy" "this" {
               rule_id = rule.value.rule_id
               enabled = rule.value.enabled
               action  = rule.value.action
+
+              # Rule-scoped exclusions: only this rule skips the selected request element.
+              dynamic "exclusion" {
+                for_each = rule.value.exclusions
+                content {
+                  match_variable = exclusion.value.match_variable
+                  operator       = exclusion.value.operator
+                  selector       = exclusion.value.selector
+                }
+              }
             }
           }
         }
