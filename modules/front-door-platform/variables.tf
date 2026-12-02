@@ -89,6 +89,11 @@ variable "waf_managed_rules" {
         rule_id = string
         enabled = bool
         action  = string
+        exclusions = optional(list(object({
+          match_variable = string
+          operator       = string
+          selector       = string
+        })), [])
       }))
     })), [])
   }))
