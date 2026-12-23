@@ -120,8 +120,8 @@ waf_domain_policies = {
 
 Plans fail before anything is applied when:
 
-- a domain is listed under more than one entry, or a domain entry is a host name or resource ID instead of a custom domain resource name;
-- a key isn't 1–20 lowercase letters or digits, or an entry has no managed rule set;
+- a domain is listed under more than one entry (names are compared case-insensitively), or a domain entry is a host name or resource ID instead of a custom domain resource name;
+- a key isn't 1–20 lowercase letters or digits, or is `profile` (reserved for the profile-level security policy's name), or an entry has no managed rule set;
 - custom rule names or priorities clash within an entry;
 - any policy (profile or domain) exceeds 100 managed rule exclusions (rule-set and per-rule combined), 100 custom rules or 5 RegEx custom rules;
 - an entry lists more than 225 domains, or the profile would exceed 200 security policies.

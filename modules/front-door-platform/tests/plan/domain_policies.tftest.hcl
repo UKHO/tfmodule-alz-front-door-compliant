@@ -350,6 +350,31 @@ run "duplicate_domain_ownership_rejected" {
   expect_failures = [var.waf_domain_policies]
 }
 
+run "duplicate_domain_differing_only_in_case_rejected" {
+  command = plan
+
+  variables {
+    waf_domain_policies = {
+      svca = { domain_names = ["shared-domain"], managed_rules = [{ type = "Microsoft_DefaultRuleSet", version = "2.2", action = "Block" }] }
+      svcb = { domain_names = ["Shared-Domain"], managed_rules = [{ type = "Microsoft_DefaultRuleSet", version = "2.2", action = "Block" }] }
+    }
+  }
+
+  expect_failures = [var.waf_domain_policies]
+}
+
+run "reserved_profile_key_rejected" {
+  command = plan
+
+  variables {
+    waf_domain_policies = {
+      profile = { domain_names = ["svca-domain"], managed_rules = [{ type = "Microsoft_DefaultRuleSet", version = "2.2", action = "Block" }] }
+    }
+  }
+
+  expect_failures = [var.waf_domain_policies]
+}
+
 run "endpoint_id_as_domain_rejected" {
   command = plan
 

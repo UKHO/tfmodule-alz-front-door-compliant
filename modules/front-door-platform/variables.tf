@@ -175,8 +175,8 @@ variable "waf_domain_policies" {
   nullable = false
 
   validation {
-    condition     = alltrue([for key in keys(var.waf_domain_policies) : can(regex("^[a-z0-9]{1,20}$", key))])
-    error_message = "waf_domain_policies keys must be 1-20 lowercase letters or digits (they form part of the WAF policy name)."
+    condition     = alltrue([for key in keys(var.waf_domain_policies) : key != "profile" && can(regex("^[a-z0-9]{1,20}$", key))])
+    error_message = "waf_domain_policies keys must be 1-20 lowercase letters or digits (they form part of the WAF policy name) and cannot be \"profile\" (reserved: <front_door_name>-waf-profile-policy is the profile-level security policy)."
   }
 
   validation {
@@ -198,12 +198,13 @@ variable "waf_domain_policies" {
     error_message = "An entry in waf_domain_policies can list at most 225 domains (Azure Front Door Premium association limit per security policy)."
   }
 
+  # Azure resource names are case-insensitive, so compare lowercased names.
   validation {
     condition = (
       length(flatten([for policy in values(var.waf_domain_policies) : policy.domain_names])) ==
-      length(distinct(flatten([for policy in values(var.waf_domain_policies) : policy.domain_names])))
+      length(distinct([for name in flatten([for policy in values(var.waf_domain_policies) : policy.domain_names]) : lower(name)]))
     )
-    error_message = "Each domain in waf_domain_policies must be listed once, under one entry only. Listed more than once: ${join(", ", distinct([for name in flatten([for policy in values(var.waf_domain_policies) : policy.domain_names]) : name if length([for other in flatten([for policy in values(var.waf_domain_policies) : policy.domain_names]) : other if other == name]) > 1]))}."
+    error_message = "Each domain in waf_domain_policies must be listed once (names are case-insensitive), under one entry only. Listed more than once: ${join(", ", distinct([for name in flatten([for policy in values(var.waf_domain_policies) : policy.domain_names]) : lower(name) if length([for other in flatten([for policy in values(var.waf_domain_policies) : policy.domain_names]) : other if lower(other) == lower(name)]) > 1]))}."
   }
 }
 
