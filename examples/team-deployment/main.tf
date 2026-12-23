@@ -107,12 +107,6 @@ module "team_a_routes" {
       }
     }
   }
-
-  tags = {
-    Team      = "TeamA"
-    ManagedBy = "TeamA"
-    Project   = "ApplicationA"
-  }
 }
 
 output "team_access_url" {
