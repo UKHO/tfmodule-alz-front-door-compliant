@@ -14,5 +14,7 @@ module "platform" {
 
   shared_endpoints = var.shared_endpoints
 
+  waf_domain_policies = var.waf_domain_policies
+
   tags = var.tags
 }

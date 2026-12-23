@@ -39,6 +39,12 @@ variable "shared_endpoints" {
   }))
 }
 
+variable "waf_domain_policies" {
+  description = "Domain-level WAF policies passed through to the module."
+  type        = any
+  default     = {}
+}
+
 variable "tags" {
   description = "Tags to apply to all resources."
   type        = map(string)

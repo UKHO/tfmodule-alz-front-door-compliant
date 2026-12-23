@@ -1,6 +1,6 @@
 Feature: Shared WAF policy must cover every domain on the Front Door profile
-  # Requirement: PBI #325707 AC 3 — the compliance suite fails when the platform
-  # fixture is planned without a profile-level WAF security policy.
+  # The compliance suite fails when the platform fixture is planned without a
+  # profile-level WAF security policy.
   # Endpoint-scoped security policies only cover the endpoints' azurefd.net domains;
   # custom domains added by front-door-delivery are only inspected by a profile-level
   # policy (Microsoft.Cdn/profiles/securityPolicies, isProfileLevel = true).

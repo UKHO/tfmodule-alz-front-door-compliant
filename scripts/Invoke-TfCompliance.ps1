@@ -191,7 +191,7 @@ try {
         }
     }
 
-    # Negative self-test (PBI #325707 AC 3): the profile_level_waf suite must FAIL against a
+    # Negative self-test: the profile_level_waf suite must FAIL against a
     # platform plan that contains no profile-level security policy. Targeting only the WAF
     # firewall policy yields such a plan without needing a second fixture.
     $NegativeSuite = "front-door-platform/profile_level_waf (negative self-test)"

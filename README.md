@@ -239,6 +239,10 @@ The script loops over both modules, generates a plan JSON for each, and runs eve
 | `enforce_guardrails_network` | `waf_managed_rules.feature` | ALZ DENY policy `632d3993` |
 | `enforce_guardrails_network` | `waf_request_body_inspection.feature` | Additive guardrail |
 | `tagging_requirements` | `required_tags.feature` | Additive guardrail |
+| `profile_level_waf` | `profile_level_waf_policy.feature` | Additive guardrail (profile-level WAF coverage) |
+| `profile_level_waf` | `domain_scoped_security_policy.feature` | Additive guardrail (domain-level WAF policies attach to whole domains only) |
+
+The `enforce_guardrails_network` and `tagging_requirements` scenarios apply to every WAF policy in the plan, including domain-level ones; the fixture defines two domain policies for that reason.
 
 #### `modules/front-door-delivery`
 
