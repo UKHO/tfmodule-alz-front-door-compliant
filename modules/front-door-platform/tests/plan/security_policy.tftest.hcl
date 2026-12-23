@@ -1,4 +1,4 @@
-# Layer 1: plan-only tests for the profile-level WAF security policy (PBI #325707).
+# Layer 1: plan-only tests for the profile-level WAF security policy.
 # No Azure credentials required — both providers are mocked. Profile and WAF policy IDs
 # are overridden at plan time so the security policy's references can be asserted.
 

@@ -52,3 +52,9 @@ Thumbs.db
 
 # Test files
 *.test
+
+# Local planning artefacts
+specs/
+.specify/
+.github/agents/
+.github/prompts/
